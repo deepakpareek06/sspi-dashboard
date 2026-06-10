@@ -1,0 +1,1349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SSPI — Executive Operations Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg:           #eef1f5;
+  --surface:      #ffffff;
+  --surface-alt:  #f7f9fb;
+  --border:       #dde3ec;
+  --border-dark:  #c5cfde;
+  --nav:          #1b3558;
+  --nav-border:   #243f68;
+  --primary:      #1b3558;
+  --blue:         #2563eb;
+  --green:        #166534;
+  --green-bg:     #f0fdf4;
+  --green-bd:     #bbf7d0;
+  --red:          #991b1b;
+  --red-bg:       #fff1f1;
+  --red-bd:       #fecaca;
+  --amber:        #92400e;
+  --amber-bg:     #fffbeb;
+  --amber-bd:     #fde68a;
+  --purple:       #5b21b6;
+  --purple-bg:    #f5f3ff;
+  --purple-bd:    #ddd6fe;
+  --teal:         #0e7490;
+  --text:         #0f172a;
+  --text-sec:     #334155;
+  --text-muted:   #64748b;
+  --text-light:   #94a3b8;
+  --shadow-sm:    0 1px 3px rgba(15,23,42,0.06), 0 1px 2px rgba(15,23,42,0.04);
+  --shadow:       0 4px 12px rgba(15,23,42,0.07), 0 1px 3px rgba(15,23,42,0.04);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 14px; min-height: 100vh; -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-decoration: none; }
+button { font-family: inherit; }
+
+/* ─── HEADER ─────────────────────────────────────────────────────────── */
+.header {
+  background: var(--nav);
+  border-bottom: 1px solid var(--nav-border);
+  padding: 0 32px;
+  height: 62px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 200;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+}
+.header-brand { display: flex; align-items: center; gap: 16px; }
+.logo-mark {
+  width: 38px; height: 38px;
+  background: rgba(255,255,255,0.12);
+  border: 1px solid rgba(255,255,255,0.2);
+  border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 700; color: #fff;
+  letter-spacing: 0.5px; flex-shrink: 0;
+}
+.brand-name { font-size: 15px; font-weight: 600; color: #fff; line-height: 1.2; }
+.brand-sub  { font-size: 11px; color: rgba(255,255,255,0.55); margin-top: 2px; }
+.header-controls { display: flex; align-items: center; gap: 14px; }
+.status-chip {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 11px; font-weight: 500;
+  padding: 4px 12px; border-radius: 4px;
+  border: 1px solid rgba(255,255,255,0.2);
+  background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.85);
+}
+.s-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.s-live  { color: #86efac; }
+.s-load  { color: #93c5fd; }
+.s-demo  { color: #fcd34d; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.25} }
+.s-dot.blink { animation: blink 2s infinite; }
+.ts-text { font-size: 11px; color: rgba(255,255,255,0.45); }
+.btn-refresh {
+  background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2);
+  color: #fff; padding: 5px 14px; border-radius: 4px; font-size: 11px;
+  cursor: pointer; transition: 0.15s; letter-spacing: 0.2px;
+}
+.btn-refresh:hover { background: rgba(255,255,255,0.18); }
+
+
+/* ─── STATUS BAR ─────────────────────────────────────────────────────── */
+.sbar { padding: 8px 32px; font-size: 11px; display: none; align-items: center; gap: 8px; }
+.sbar.visible { display: flex; }
+.sbar.error { background: var(--red-bg); border-bottom: 1px solid var(--red-bd); color: var(--red); }
+.sbar.info  { background: #eff6ff; border-bottom: 1px solid #bfdbfe; color: #1d4ed8; }
+
+/* ─── MAIN ───────────────────────────────────────────────────────────── */
+.main { max-width: 1480px; margin: 0 auto; padding: 24px 32px 40px; }
+
+/* ─── ALERTS ─────────────────────────────────────────────────────────── */
+.alerts { display: flex; flex-direction: column; gap: 6px; margin-bottom: 22px; }
+.alert-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 14px; border-radius: 4px; font-size: 12px; font-weight: 500;
+  cursor: pointer; transition: 0.12s; border-left: 3px solid;
+}
+.alert-item:hover { filter: brightness(0.97); }
+.alert-critical { background: var(--red-bg);   border-color: #dc2626; color: #7f1d1d; }
+.alert-warning  { background: var(--amber-bg); border-color: #d97706; color: #78350f; }
+.alert-right { margin-left: auto; font-size: 10px; color: inherit; opacity: 0.6; border: 1px solid currentColor; padding: 2px 8px; border-radius: 3px; flex-shrink: 0; }
+
+/* ─── SECTION LABEL ──────────────────────────────────────────────────── */
+.sec-label {
+  font-size: 10px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 1.8px; color: var(--text-muted);
+  margin: 28px 0 12px; display: flex; align-items: center; gap: 10px;
+}
+.sec-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+/* ─── SUMMARY STRIP ──────────────────────────────────────────────────── */
+.summary-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.sum-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 6px; padding: 20px 20px 16px; box-shadow: var(--shadow-sm);
+  border-top: 3px solid;
+}
+.sum-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: var(--text-muted); margin-bottom: 8px; }
+.sum-value { font-size: 30px; font-weight: 700; color: var(--text); line-height: 1; margin-bottom: 6px; }
+.sum-sub   { font-size: 11px; color: var(--text-muted); }
+.sum-trend { font-size: 11px; font-weight: 600; margin-top: 4px; }
+.t-up  { color: var(--green); }
+.t-dn  { color: var(--red);   }
+.t-wn  { color: #b45309;     }
+.t-neu { color: var(--text-muted); }
+
+/* ─── KPI GRID ───────────────────────────────────────────────────────── */
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 10px; }
+.kpi-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 6px; padding: 14px; box-shadow: var(--shadow-sm);
+  cursor: pointer; transition: box-shadow 0.15s, transform 0.15s; border-left: 3px solid;
+}
+.kpi-card:hover { box-shadow: var(--shadow); transform: translateY(-1px); }
+.kpi-label { font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text-muted); margin-bottom: 5px; }
+.kpi-value { font-size: 21px; font-weight: 700; color: var(--text); line-height: 1; margin-bottom: 3px; }
+.kpi-sub   { font-size: 10px; color: var(--text-muted); margin-bottom: 3px; }
+.kpi-trend { font-size: 10px; font-weight: 600; }
+
+/* ─── CHART GRID ─────────────────────────────────────────────────────── */
+.chart-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 12px; }
+.chart-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 6px; padding: 18px; box-shadow: var(--shadow-sm);
+}
+.chart-card.full-width { grid-column: 1 / -1; }
+.chart-title {
+  font-size: 12px; font-weight: 600; color: var(--text-sec);
+  margin-bottom: 14px; display: flex; align-items: center; gap: 8px;
+}
+.chart-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.chart-wrap { position: relative; height: 200px; }
+.chart-wrap.tall { height: 240px; }
+
+/* ─── GAUGE ──────────────────────────────────────────────────────────── */
+.gauge-wrap { display: flex; align-items: center; justify-content: center; height: 200px; flex-direction: column; }
+.gauge-ring { position: relative; width: 130px; height: 130px; }
+.gauge-ring svg { transform: rotate(-90deg); }
+.g-bg   { fill: none; stroke: var(--border); stroke-width: 10; }
+.g-fill { fill: none; stroke-width: 10; stroke-linecap: round; transition: stroke-dashoffset 1s ease; }
+.gauge-center {
+  position: absolute; top: 50%; left: 50%;
+  transform: translate(-50%, -50%); text-align: center;
+}
+.gauge-val { font-size: 24px; font-weight: 700; color: var(--text); }
+.gauge-lbl { font-size: 9px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--text-muted); }
+
+/* ─── JOB CARD TRACKER ───────────────────────────────────────────────── */
+.jc-tracker {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 6px; box-shadow: var(--shadow-sm); overflow: hidden;
+}
+.jc-tracker-head {
+  padding: 14px 20px; border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 12px; background: var(--surface-alt);
+}
+.jc-tracker-title { font-size: 13px; font-weight: 600; color: var(--text); flex: 1; }
+.jc-count-pill {
+  font-size: 11px; color: var(--text-muted); background: #fff;
+  padding: 2px 10px; border-radius: 10px; border: 1px solid var(--border);
+}
+.jc-sheet-link {
+  font-size: 10px; color: var(--text-muted); border: 1px solid var(--border);
+  padding: 3px 10px; border-radius: 3px; transition: 0.15s;
+}
+.jc-sheet-link:hover { color: var(--blue); border-color: var(--blue); }
+.jc-scroll { overflow-x: auto; }
+table.jc-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+table.jc-table th {
+  font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.6px;
+  color: var(--text-muted); padding: 9px 14px; border-bottom: 1px solid var(--border);
+  text-align: left; white-space: nowrap; background: var(--surface-alt);
+}
+table.jc-table td { padding: 10px 14px; border-bottom: 1px solid #f0f4f8; vertical-align: middle; white-space: nowrap; }
+table.jc-table tr:last-child td { border-bottom: none; }
+table.jc-table tbody tr:hover td { background: #f7f9fb; }
+.jc-empty { padding: 28px 20px; font-size: 12px; color: var(--text-muted); text-align: center; }
+
+/* ─── DATA TABLES ────────────────────────────────────────────────────── */
+.table-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 12px; }
+.tbl-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 6px; padding: 16px; box-shadow: var(--shadow-sm);
+  max-height: 300px; overflow-y: auto;
+}
+.tbl-card::-webkit-scrollbar { width: 3px; }
+.tbl-card::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+.tbl-title {
+  font-size: 12px; font-weight: 600; color: var(--text-sec);
+  margin-bottom: 12px; display: flex; align-items: center; gap: 8px;
+}
+.tbl-link {
+  margin-left: auto; font-size: 9px; color: var(--text-muted);
+  border: 1px solid var(--border); padding: 2px 8px; border-radius: 3px; transition: 0.15s;
+}
+.tbl-link:hover { color: var(--blue); border-color: var(--blue); }
+table.dt { width: 100%; border-collapse: collapse; font-size: 11px; }
+table.dt th {
+  font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.6px;
+  color: var(--text-muted); padding: 5px 8px; border-bottom: 1px solid var(--border);
+  text-align: left; white-space: nowrap;
+}
+table.dt td { padding: 7px 8px; border-bottom: 1px solid #f0f4f8; vertical-align: middle; }
+table.dt tr:last-child td { border-bottom: none; }
+table.dt tbody tr { cursor: pointer; }
+table.dt tbody tr:hover td { background: #f7f9fb; }
+
+/* ─── BADGES ─────────────────────────────────────────────────────────── */
+.badge {
+  display: inline-block; padding: 2px 7px; border-radius: 3px;
+  font-size: 10px; font-weight: 600; border: 1px solid; white-space: nowrap;
+}
+.b-green  { background: var(--green-bg);  color: var(--green);  border-color: var(--green-bd);  }
+.b-red    { background: var(--red-bg);    color: var(--red);    border-color: var(--red-bd);    }
+.b-amber  { background: var(--amber-bg);  color: var(--amber);  border-color: var(--amber-bd);  }
+.b-blue   { background: #eff6ff;           color: #1d4ed8;       border-color: #bfdbfe;          }
+.b-purple { background: var(--purple-bg); color: var(--purple); border-color: var(--purple-bd); }
+.b-neutral{ background: var(--surface-alt); color: var(--text-muted); border-color: var(--border); }
+
+/* ─── MODAL ──────────────────────────────────────────────────────────── */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(15,23,42,0.45);
+  z-index: 500; display: none; align-items: flex-start;
+  justify-content: center; padding: 40px 16px; overflow-y: auto;
+}
+.modal-overlay.open { display: flex; }
+.modal-box {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 8px; width: 100%; max-width: 980px;
+  flex-shrink: 0; box-shadow: 0 20px 60px rgba(15,23,42,0.15);
+}
+.modal-head {
+  display: flex; align-items: center; padding: 16px 20px;
+  border-bottom: 1px solid var(--border); background: var(--surface-alt);
+  border-radius: 8px 8px 0 0;
+}
+.modal-head h3 { font-size: 14px; font-weight: 600; flex: 1; }
+.modal-sub { font-size: 11px; color: var(--text-muted); margin-left: 10px; }
+.modal-close {
+  background: none; border: none; color: var(--text-muted);
+  font-size: 20px; cursor: pointer; padding: 0 4px; line-height: 1;
+}
+.modal-close:hover { color: var(--text); }
+.modal-body { padding: 20px; overflow-x: auto; }
+.modal-empty { text-align: center; padding: 32px; color: var(--text-muted); font-size: 13px; }
+.modal-sheet-link {
+  display: inline-block; margin-top: 14px; font-size: 11px; color: var(--blue);
+  border: 1px solid #bfdbfe; padding: 5px 14px; border-radius: 4px;
+}
+.modal-sheet-link:hover { background: #eff6ff; }
+
+/* ─── FOOTER ─────────────────────────────────────────────────────────── */
+.footer {
+  text-align: center; padding: 24px 32px;
+  font-size: 11px; color: var(--text-light);
+  border-top: 1px solid var(--border); margin-top: 32px;
+  letter-spacing: 0.2px;
+}
+
+/* ─── RESPONSIVE ─────────────────────────────────────────────────────── */
+@media (max-width: 900px) {
+  .summary-strip { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 640px) {
+  .main { padding: 14px; }
+  .header { padding: 0 14px; }
+  .summary-strip { grid-template-columns: 1fr; }
+  .chart-grid, .table-grid { grid-template-columns: 1fr; }
+  .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  .sum-value { font-size: 24px; }
+  .brand-sub { display: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- ─── HEADER ─────────────────────────────────────────────────────── -->
+<header class="header">
+  <div class="header-brand">
+    <div class="logo-mark">SS</div>
+    <div>
+      <div class="brand-name">Shri Shyam Packaging Industries</div>
+      <div class="brand-sub">Executive Operations Dashboard &nbsp;&middot;&nbsp; Bhiwadi &nbsp;&middot;&nbsp; LDPareek &amp; Associates</div>
+    </div>
+  </div>
+  <div class="header-controls">
+    <div class="status-chip" id="statusChip">
+      <span class="s-dot s-load blink" id="sDot"></span>
+      <span id="sLabel">Connecting...</span>
+    </div>
+    <span class="ts-text" id="tsText"></span>
+    <button class="btn-refresh" onclick="loadData()">Refresh</button>
+  </div>
+</header>
+
+<!-- ─── STATUS BAR ─────────────────────────────────────────────────── -->
+<div class="sbar" id="sbar"></div>
+
+<!-- ─── MAIN ──────────────────────────────────────────────────────── -->
+<main class="main">
+
+  <!-- Alerts -->
+  <div class="alerts" id="alerts"></div>
+
+  <!-- Executive Summary -->
+  <div class="sec-label">Executive Summary</div>
+  <div class="summary-strip" id="summaryStrip"></div>
+
+  <!-- Key Performance Indicators -->
+  <div class="sec-label">Key Performance Indicators</div>
+  <div class="kpi-grid" id="kpiGrid"></div>
+
+  <!-- Revenue & Production Charts -->
+  <div class="sec-label">Revenue &amp; Production</div>
+  <div class="chart-grid">
+    <div class="chart-card full-width">
+      <div class="chart-title"><div class="chart-dot" style="background:#2563eb"></div>Monthly Revenue vs. Target (INR)</div>
+      <div class="chart-wrap tall"><canvas id="cRevenue"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title"><div class="chart-dot" style="background:#166534"></div>Daily Production Output (Units)</div>
+      <div class="chart-wrap"><canvas id="cProd"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title"><div class="chart-dot" style="background:#92400e"></div>Order Status Breakdown</div>
+      <div class="chart-wrap"><canvas id="cOrders"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Quality & Financials -->
+  <div class="sec-label">Quality, Efficiency &amp; Financials</div>
+  <div class="chart-grid">
+    <div class="chart-card">
+      <div class="chart-title"><div class="chart-dot" style="background:#b45309"></div>Production Efficiency % — Last 10 Shifts</div>
+      <div class="chart-wrap"><canvas id="cEff"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title"><div class="chart-dot" style="background:#5b21b6"></div>Monthly P&amp;L — Revenue vs. Cost (INR)</div>
+      <div class="chart-wrap"><canvas id="cPL"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title"><div class="chart-dot" style="background:#0e7490"></div>QC Pass Rate</div>
+      <div class="gauge-wrap">
+        <div class="gauge-ring">
+          <svg viewBox="0 0 120 120" width="130" height="130">
+            <circle class="g-bg" cx="60" cy="60" r="50"/>
+            <circle class="g-fill" id="gFill" cx="60" cy="60" r="50" stroke="#166534" stroke-dasharray="314" stroke-dashoffset="314"/>
+          </svg>
+          <div class="gauge-center">
+            <div class="gauge-val" id="gVal">--</div>
+            <div class="gauge-lbl">Pass Rate</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Job Card Tracker -->
+  <div class="sec-label">Live Job Card Tracker <span style="font-size:9px;font-weight:400;text-transform:none;letter-spacing:0;color:var(--text-muted)">-- Active &amp; In-Progress Jobs</span></div>
+  <div class="jc-tracker" id="jcTracker">
+    <div class="jc-tracker-head">
+      <div class="jc-tracker-title">Open Job Cards</div>
+      <span class="jc-count-pill" id="jcCountPill">0 active</span>
+      <a class="jc-sheet-link" id="lnkJCT" href="#" target="_blank">Open Sheet</a>
+    </div>
+    <div class="jc-scroll">
+      <table class="jc-table" id="tJCT">
+        <thead>
+          <tr>
+            <th>JC Number</th>
+            <th>Customer</th>
+            <th>Product</th>
+            <th>Qty Ordered</th>
+            <th>Machine</th>
+            <th>Operator</th>
+            <th>Delivery Date</th>
+            <th>Value (INR)</th>
+            <th>Status</th>
+            <th>Complete</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <div class="jc-empty" id="jcEmpty" style="display:none">No active job cards found.</div>
+    </div>
+  </div>
+
+  <!-- Operations Detail -->
+  <div class="sec-label">Operations Detail <span style="font-size:9px;font-weight:400;text-transform:none;letter-spacing:0;color:var(--text-muted)">-- Click any row to drill down</span></div>
+  <div class="table-grid">
+    <div class="tbl-card">
+      <div class="tbl-title">
+        <div class="chart-dot" style="background:#2563eb"></div>Top Customers by Revenue
+        <a class="tbl-link" id="lnkCust" href="#" target="_blank">Open Sheet</a>
+      </div>
+      <table class="dt" id="tCust">
+        <thead><tr><th>Customer</th><th>Orders</th><th>Revenue (INR)</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="tbl-card">
+      <div class="tbl-title">
+        <div class="chart-dot" style="background:#991b1b"></div>Inventory Alerts
+        <a class="tbl-link" id="lnkInv" href="#" target="_blank">Open Sheet</a>
+      </div>
+      <table class="dt" id="tInv">
+        <thead><tr><th>Item</th><th>Closing Stock</th><th>Status</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="tbl-card">
+      <div class="tbl-title">
+        <div class="chart-dot" style="background:#92400e"></div>Recent Orders
+        <a class="tbl-link" id="lnkOrds" href="#" target="_blank">Open Sheet</a>
+      </div>
+      <table class="dt" id="tOrds">
+        <thead><tr><th>Order #</th><th>Customer</th><th>Amount (INR)</th><th>Status</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="tbl-card">
+      <div class="tbl-title">
+        <div class="chart-dot" style="background:#f97316"></div>Pending Maintenance
+        <a class="tbl-link" id="lnkMaint" href="#" target="_blank">Open Sheet</a>
+      </div>
+      <table class="dt" id="tMaint">
+        <thead><tr><th>Machine</th><th>Type</th><th>Cost (INR)</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="tbl-card">
+      <div class="tbl-title">
+        <div class="chart-dot" style="background:#0e7490"></div>Attendance by Department
+        <a class="tbl-link" id="lnkHR" href="#" target="_blank">Open Sheet</a>
+      </div>
+      <table class="dt" id="tHR">
+        <thead><tr><th>Department</th><th>Present Days</th><th>Absent Days</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="tbl-card">
+      <div class="tbl-title">
+        <div class="chart-dot" style="background:#166534"></div>Finished Goods Stock
+        <a class="tbl-link" id="lnkFG" href="#" target="_blank">Open Sheet</a>
+      </div>
+      <table class="dt" id="tFG">
+        <thead><tr><th>Product</th><th>Closing Stock</th><th>Status</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="tbl-card">
+      <div class="tbl-title">
+        <div class="chart-dot" style="background:#5b21b6"></div>Outstanding Receivables
+        <a class="tbl-link" id="lnkRecv" href="#" target="_blank">Open Sheet</a>
+      </div>
+      <table class="dt" id="tRecv">
+        <thead><tr><th>Customer</th><th>Balance (INR)</th><th>Days</th><th>Aging</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="tbl-card">
+      <div class="tbl-title">
+        <div class="chart-dot" style="background:#991b1b"></div>Open Customer Complaints
+        <a class="tbl-link" id="lnkCC" href="#" target="_blank">Open Sheet</a>
+      </div>
+      <table class="dt" id="tCC">
+        <thead><tr><th>Customer</th><th>Issue</th><th>Severity</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+</main>
+
+<footer class="footer">
+  Shri Shyam Packaging Industries, Bhiwadi &nbsp;&middot;&nbsp; Confidential — For Internal Use Only &nbsp;&middot;&nbsp; Managed by LDPareek &amp; Associates
+</footer>
+
+<!-- ─── MODAL ──────────────────────────────────────────────────────── -->
+<div class="modal-overlay" id="modal" onclick="if(event.target===this)closeModal()">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3 id="modalTitle"></h3>
+      <span class="modal-sub" id="modalSub"></span>
+      <button class="modal-close" onclick="closeModal()">&#215;</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<script>
+/* ─── CONFIG ──────────────────────────────────────────────────────── */
+// Only this one line needs updating if the Sheet ID changes.
+// The sheet must be shared as "Anyone with the link can view".
+const SHEET_ID = '1rauDUH2PJCsT2ehEMhFLtoHIU40ynj4lo9nbt8sxjBc';
+
+let RAW    = {};
+let charts = {};
+
+function sheetUrl(tabName) {
+  return 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/edit';
+}
+
+/* ─── GVIZ FETCH — reads a tab directly from Google Sheets ─────────── */
+// No Apps Script, no deployment. Works on any publicly shared sheet.
+function gvizFetch(sheetName) {
+  return new Promise(function(resolve) {
+    const cbName = '_sspi_' + sheetName.replace(/[^a-zA-Z0-9]/g, '_') + '_' + Date.now();
+    const timer  = setTimeout(function() {
+      delete window[cbName];
+      resolve([]);
+    }, 15000);
+
+    window[cbName] = function(resp) {
+      clearTimeout(timer);
+      delete window[cbName];
+      try {
+        if (!resp || !resp.table || !resp.table.rows) { resolve([]); return; }
+        const rows = resp.table.rows.map(function(row) {
+          return (row.c || []).map(function(cell) {
+            if (!cell || cell.v === null || cell.v === undefined) return '';
+            // Dates come back as "Date(2026,0,5)" — use formatted string instead
+            if (typeof cell.v === 'string' && cell.v.indexOf('Date(') === 0) {
+              return cell.f || '';
+            }
+            return cell.v;
+          });
+        });
+        resolve(rows);
+      } catch(e) { resolve([]); }
+    };
+
+    const s = document.createElement('script');
+    s.onerror = function() { clearTimeout(timer); delete window[cbName]; resolve([]); };
+    s.src = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID +
+            '/gviz/tq?tqx=out:json;responseHandler:' + cbName +
+            '&sheet=' + encodeURIComponent(sheetName) + '&headers=0';
+    document.head.appendChild(s);
+  });
+}
+
+/* ─── UTILITIES ───────────────────────────────────────────────────── */
+function toNum(v)  { const n = parseFloat(String(v || '').replace(/[^0-9.-]/g, '')); return isNaN(n) ? 0 : n; }
+function str(v)    { return (v === null || v === undefined) ? '' : String(v); }
+function fmt(n)    {
+  if (n >= 10000000) return 'Rs.' + (n / 10000000).toFixed(2) + ' Cr';
+  if (n >= 100000)   return 'Rs.' + (n / 100000).toFixed(1) + ' L';
+  if (n >= 1000)     return 'Rs.' + Math.round(n / 1000) + 'K';
+  return 'Rs.' + Math.round(n);
+}
+function fmtN(n)   { return (typeof n === 'number' ? n : toNum(n)).toLocaleString('en-IN'); }
+function parseMonth(v) {
+  if (!v) return '';
+  const s = String(v);
+  if (/^\d{4}-\d{2}/.test(s))               return s.slice(0, 7);
+  if (/^\d{2}\/\d{2}\/\d{4}/.test(s))       return s.slice(6,10) + '-' + s.slice(3,5);
+  if (/^\d{1,2}\/\d{1,2}\/\d{4}/.test(s)) {
+    const p = s.split('/'); return p[2] + '-' + p[1].padStart(2,'0');
+  }
+  return s.slice(0, 7);
+}
+// Rows with 4-row header block (most sheets)
+function dataRows(rows) {
+  return (rows || []).slice(4).filter(function(r) {
+    return r.some(function(c) { return c !== null && c !== undefined && String(c).trim() !== ''; });
+  });
+}
+// Rows with 1-row header (JOB CARD LOG)
+function logRows(rows) {
+  return (rows || []).slice(1).filter(function(r) {
+    return r.some(function(c) { return c !== null && c !== undefined && String(c).trim() !== ''; });
+  });
+}
+// HR ATTENDANCE has only 3 header rows (title + headers + blank), not 4
+function hrRows(rows) {
+  return (rows || []).slice(3).filter(function(r) {
+    return r.some(function(c) { return c !== null && c !== undefined && String(c).trim() !== ''; });
+  });
+}
+
+/* ─── BADGE CLASS ─────────────────────────────────────────────────── */
+function badgeClass(s) {
+  const m = {
+    'Dispatched':'b-green','Delivered':'b-green','Completed':'b-green','OK':'b-green','Passed':'b-green',
+    'Pending':'b-amber','QC Pending':'b-amber','Open':'b-amber','On Hold':'b-neutral',
+    'In Production':'b-blue','In Progress':'b-blue',
+    'Low':'b-red','Failed':'b-red','Breakdown':'b-red','Cancelled':'b-red',
+    'Preventive':'b-purple'
+  };
+  return m[s] || 'b-amber';
+}
+
+/* ─── DATA PROCESSING ─────────────────────────────────────────────── */
+function processData(resp) {
+  if (resp.meta) GIDS = resp.meta;
+  const d = resp.data;
+
+  // Standard sheets (4-row header block)
+  const O  = dataRows(d['ORDERS TRACKER']);
+  const I  = dataRows(d['INVENTORY']);            // raw material (renamed from STORE INVENTORY)
+  const FG = dataRows(d['FINISHED GOODS INV']);
+  const SD = dataRows(d['SALES DASHBOARD']);
+  const PL = dataRows(d['MONTHLY P&L']);          // simplified: Month|Revenue|COGS|GrossProfit|Expenses|NetProfit
+  const P  = dataRows(d['PRODUCTION LOG']);
+  const QC = dataRows(d['QUALITY CONTROL']);
+  const M  = dataRows(d['MACHINE MAINT LOG']);
+  const OR = dataRows(d['OUTSTANDING RECV']);
+  const SC = dataRows(d['SCRAP REGISTER']);
+  const CC = dataRows(d['CUSTOMER COMPLAINTS']);
+  const EN = dataRows(d['ENERGY LOG']);
+  const JC = dataRows(d['JOB CARD']);             // v1 fallback
+
+  const HR     = hrRows(d['HR ATTENDANCE']);      // only 3 header rows
+  const JCL    = logRows(d['JOB CARD LOG']);      // 1 header row
+  const useJCL = JCL.length > 0;
+
+  RAW = { O, P, QC, I, FG, HR, JC, JCL, M, PL, OR, SC, CC, EN, SD, useJCL };
+
+  // ── ORDERS ──────────────────────────────────────────────────────────
+  // r[0]=Order# r[1]=Date r[2]=Customer r[3]=City r[4]=Product r[5]=Qty
+  // r[6]=Rate r[7]=Amount r[8]=GST% r[9]=GST Amt r[10]=Total(INR)
+  // r[11]=Advance r[12]=Balance r[13]=Status r[14]=Dispatch Date
+  const totalRevenue  = O.reduce(function(s,r){ return s + toNum(r[10]); }, 0);
+  const totalOrders   = O.length;
+  const dispatched    = O.filter(function(r){ return str(r[13]) === 'Dispatched'; }).length;
+  const pendingOrders = O.filter(function(r){ return str(r[13]) === 'Pending';    }).length;
+  const inProdOrders  = O.filter(function(r){ return str(r[13]) === 'In Production'; }).length;
+
+  // ── PRODUCTION ───────────────────────────────────────────────────────
+  // r[0]=Date r[1]=Shift r[2]=Machine# r[3]=Product r[4]=Planned r[5]=Actual
+  // r[6]=Rejection r[7]=Net Good r[8]=Rejection% r[9]=Operator r[10]=RM Used
+  // r[11]=Machine Hours r[12]=Downtime r[13]=Downtime Reason
+  const totalProduced = P.reduce(function(s,r){ return s + toNum(r[5]); }, 0);
+  const totalPlanned  = P.reduce(function(s,r){ return s + toNum(r[4]); }, 0);
+  const totalRejected = P.reduce(function(s,r){ return s + toNum(r[6]); }, 0);
+  const avgEff  = totalPlanned > 0 ? Math.round(totalProduced / totalPlanned * 1000) / 10 : 0;
+  const rejRate = totalProduced > 0 ? Math.round(totalRejected / totalProduced * 10000) / 100 : 0;
+  const netGood = totalProduced - totalRejected;
+
+  // ── QC ───────────────────────────────────────────────────────────────
+  // r[7]=Pass% r[8]=Defect Type
+  const passPcts = QC.map(function(r){ return toNum(r[7]); }).filter(function(v){ return v > 0; });
+  const avgQC    = passPcts.length
+    ? Math.round(passPcts.reduce(function(a,b){ return a+b; }, 0) / passPcts.length * 10) / 10 : 0;
+
+  // ── HR (slice-3; r[35]=Present r[36]=Absent monthly totals) ──────────
+  const present = HR.reduce(function(s,r){ return s + toNum(r[35]); }, 0);
+  const absent  = HR.reduce(function(s,r){ return s + toNum(r[36]); }, 0);
+
+  // ── INVENTORY (raw material) ──────────────────────────────────────────
+  // r[1]=Name r[6]=Closing Stock r[9]=Status r[13]=Stock Value
+  const lowStock    = I.filter(function(r){ return str(r[9]).toUpperCase().includes('REORDER'); }).length;
+  const rawMatValue = I.reduce(function(s,r){ return s + toNum(r[13]); }, 0);
+
+  // ── FINISHED GOODS ───────────────────────────────────────────────────
+  // r[1]=Product r[6]=Closing r[8]=Status r[10]=Stock Value
+  const fgLowStock = FG.filter(function(r){ return str(r[8]).toUpperCase() === 'LOW'; }).length;
+  const fgValue    = FG.reduce(function(s,r){ return s + toNum(r[10]); }, 0);
+
+  // ── JOB CARDS ────────────────────────────────────────────────────────
+  const openSt = ['Open','In Production','QC Pending'];
+  var openJC = 0, jcInProd = 0, jcQCPend = 0, jcTotalValue = 0;
+  if (useJCL) {
+    openJC       = JCL.filter(function(r){ return openSt.includes(str(r[30])); }).length;
+    jcInProd     = JCL.filter(function(r){ return str(r[30]) === 'In Production'; }).length;
+    jcQCPend     = JCL.filter(function(r){ return str(r[30]) === 'QC Pending'; }).length;
+    jcTotalValue = JCL.filter(function(r){ return openSt.includes(str(r[30])); })
+                      .reduce(function(s,r){ return s + toNum(r[16]); }, 0);
+  } else {
+    openJC = JC.filter(function(r){ return openSt.includes(str(r[20])); }).length;
+  }
+
+  // ── MAINTENANCE ──────────────────────────────────────────────────────
+  // r[2]=Machine Name r[3]=Type r[8]=Total Cost r[12]=Status
+  const rmCost = M.reduce(function(s,r){ return s + toNum(r[8]); }, 0);
+
+  // ── P&L (simplified row-per-month) ───────────────────────────────────
+  // r[0]=Month r[1]=Revenue r[2]=COGS r[3]=Gross Profit r[4]=Expenses r[5]=Net Profit
+  const income    = PL.reduce(function(s,r){ return s + toNum(r[1]); }, 0);
+  const expense   = PL.reduce(function(s,r){ return s + toNum(r[4]); }, 0);
+  const netProfit = PL.length > 0
+    ? PL.reduce(function(s,r){ return s + toNum(r[5]); }, 0)
+    : income - expense;
+
+  // ── RECEIVABLES ──────────────────────────────────────────────────────
+  // r[2]=Customer r[4]=Invoice Amt r[5]=Received r[6]=Balance r[7]=Days r[8]=Aging
+  const totalReceivable = OR.reduce(function(s,r){ return s + toNum(r[6]); }, 0);
+  const overdueRecv     = OR.filter(function(r){ return toNum(r[7]) > 60; })
+                            .reduce(function(s,r){ return s + toNum(r[6]); }, 0);
+
+  // ── SCRAP ─────────────────────────────────────────────────────────────
+  // r[4]=Qty(Kg) r[9]=Amount Received
+  const scrapValue = SC.reduce(function(s,r){ return s + toNum(r[9]); }, 0);
+
+  // ── COMPLAINTS ────────────────────────────────────────────────────────
+  // r[6]=Severity r[10]=Status
+  const openComplaints    = CC.filter(function(r){ return str(r[10]) === 'Open'; }).length;
+  const highSevComplaints = CC.filter(function(r){ return str(r[6]) === 'High'; }).length;
+
+  // ── ENERGY ────────────────────────────────────────────────────────────
+  // r[3]=Total Bill
+  const lastEN     = EN.length > 0 ? EN[EN.length - 1] : null;
+  const energyCost = lastEN ? toNum(lastEN[3]) : 0;
+
+  // ── SALES DASHBOARD (latest month) ────────────────────────────────────
+  // r[1]=Target r[2]=Actual r[3]=Achievement%
+  const latestSD        = SD.length > 0 ? SD[SD.length - 1] : null;
+  const salesAchievePct = latestSD ? toNum(latestSD[3]) : 0;
+
+  // ── REVENUE BY MONTH ──────────────────────────────────────────────────
+  const revMap = {};
+  O.forEach(function(r) {
+    const m = parseMonth(r[1]); if (m) revMap[m] = (revMap[m] || 0) + toNum(r[10]);
+  });
+  const revMonths  = Object.keys(revMap).sort().slice(-6);
+  const avgMonthly = revMonths.length
+    ? revMonths.reduce(function(s,m){ return s + revMap[m]; }, 0) / revMonths.length : 0;
+
+  // ── CUSTOMERS ─────────────────────────────────────────────────────────
+  const cmap = {};
+  O.forEach(function(r) {
+    const n = str(r[2]) || 'Unknown';
+    if (!cmap[n]) cmap[n] = {orders:0, revenue:0};
+    cmap[n].orders++; cmap[n].revenue += toNum(r[10]);
+  });
+  const customers = Object.entries(cmap)
+    .sort(function(a,b){ return b[1].revenue - a[1].revenue; })
+    .slice(0, 8).map(function(e){ return Object.assign({name: e[0]}, e[1]); });
+
+  // ── ORDER STATUS COUNTS ────────────────────────────────────────────────
+  const sCounts = {};
+  O.forEach(function(r) { const s = str(r[13]) || 'Unknown'; sCounts[s] = (sCounts[s]||0)+1; });
+
+  // ── HR BY DEPT ─────────────────────────────────────────────────────────
+  const dmap = {};
+  HR.forEach(function(r) {
+    const dept = str(r[3]) || 'Other';
+    if (!dmap[dept]) dmap[dept] = {present:0, absent:0};
+    dmap[dept].present += toNum(r[35]);
+    dmap[dept].absent  += toNum(r[36]);
+  });
+
+  // ── ACTIVE JC TRACKER ─────────────────────────────────────────────────
+  const activeJCRows = useJCL
+    ? JCL.filter(function(r){ return openSt.includes(str(r[30])); })
+         .slice(0, 15)
+         .map(function(r) {
+           return { jc: str(r[0]), customer: str(r[3]), product: str(r[8]),
+             qty: toNum(r[10]), machine: str(r[17]), operator: str(r[18]),
+             delivery: str(r[7]), value: toNum(r[16]), status: str(r[30]),
+             link: str(r[32]) };
+         })
+    : JC.filter(function(r){ return openSt.includes(str(r[20])); })
+       .slice(0, 15)
+       .map(function(r) {
+         return { jc: str(r[0]), customer: str(r[3]), product: str(r[4]),
+           qty: 0, machine: '', operator: str(r[8]), delivery: '', value: 0, status: str(r[20]), link: '' };
+       });
+
+  // ── RECEIVABLES TABLE ─────────────────────────────────────────────────
+  const receivablesTable = OR.filter(function(r){ return toNum(r[6]) > 0; })
+    .sort(function(a,b){ return toNum(b[7]) - toNum(a[7]); })
+    .slice(0, 8)
+    .map(function(r) {
+      return { inv: str(r[0]), customer: str(r[2]), balance: toNum(r[6]), days: toNum(r[7]), aging: str(r[8]) };
+    });
+
+  // ── COMPLAINTS TABLE ─────────────────────────────────────────────────
+  const openComplaintsTable = CC.filter(function(r){ return str(r[10]) === 'Open'; })
+    .slice(0, 6)
+    .map(function(r) {
+      return { num: str(r[0]), customer: str(r[2]), issue: str(r[4]), severity: str(r[6]) };
+    });
+
+  return {
+    kpis: {
+      totalRevenue, totalOrders, dispatched, pendingOrders, inProdOrders,
+      totalProduced, totalPlanned, totalRejected, netGood, avgEff, rejRate,
+      avgQC, present, absent, lowStock, rawMatValue, fgLowStock, fgValue,
+      openJC, jcInProd, jcQCPend, jcTotalValue,
+      rmCost, netProfit, income, expense,
+      totalReceivable, overdueRecv, scrapValue,
+      openComplaints, highSevComplaints, energyCost, salesAchievePct
+    },
+    revenue: {
+      months: revMonths,
+      actual: revMonths.map(function(m){ return revMap[m]; }),
+      target: revMonths.map(function(){ return Math.round(avgMonthly * 1.1) || 500000; })
+    },
+    production: {
+      dates: P.slice(-10).map(function(r){ return str(r[0]).slice(0,8); }),
+      units: P.slice(-10).map(function(r){ return toNum(r[5]); })
+    },
+    orderStatus: { labels: Object.keys(sCounts), values: Object.values(sCounts) },
+    efficiency: {
+      dates: P.slice(-10).map(function(r){ return str(r[0]).slice(0,8); }),
+      pct:   P.slice(-10).map(function(r) {
+        const pl = toNum(r[4]), ac = toNum(r[5]);
+        return (pl > 0 && ac >= 0) ? Math.round(ac / pl * 1000) / 10 : 0;
+      })
+    },
+    pl: {
+      months:  PL.slice(-6).map(function(r){ return str(r[0]); }),
+      income:  PL.slice(-6).map(function(r){ return toNum(r[1]); }),
+      expense: PL.slice(-6).map(function(r){ return toNum(r[4]); })
+    },
+    customers,
+    rawMaterial: I.map(function(r) {
+      return { item: str(r[1]), code: str(r[0]), stock: toNum(r[6]), unit: str(r[2]),
+        status: str(r[9]).toUpperCase().includes('REORDER') ? 'Low' : 'OK', value: toNum(r[13]) };
+    }).filter(function(i){ return i.item; }).sort(function(a,b){ return a.status==='Low'?-1:1; }).slice(0,12),
+    finishedGoods: FG.map(function(r) {
+      return { product: str(r[1]), code: str(r[0]), stock: toNum(r[6]), unit: str(r[2]), status: str(r[8]), value: toNum(r[10]) };
+    }).filter(function(i){ return i.product; }).slice(0, 10),
+    activeJCRows,
+    maintenance: M.filter(function(r){ return str(r[12]) !== 'Done' && str(r[12]) !== ''; })
+                  .slice(0, 6)
+                  .map(function(r){ return { machine: str(r[2]), type: str(r[3]), cost: toNum(r[8]), status: str(r[12]) }; }),
+    hr:           Object.entries(dmap).map(function(e){ return Object.assign({dept: e[0]}, e[1]); }),
+    recentOrders: O.slice(-8).reverse().map(function(r) {
+      return { num: str(r[0]), customer: str(r[2]), amount: toNum(r[10]), status: str(r[13]) };
+    }),
+    receivablesTable,
+    openComplaintsTable,
+  };
+}
+
+/* ─── DRILLDOWN MODALS ────────────────────────────────────────────── */
+function openModal(title, sub, html, sheetTab) {
+  document.getElementById('modalTitle').textContent = title;
+  document.getElementById('modalSub').textContent   = sub || '';
+  document.getElementById('modalBody').innerHTML    = html +
+    (sheetTab ? '<br><a class="modal-sheet-link" href="' + sheetUrl(sheetTab) + '" target="_blank">Open in Google Sheets</a>' : '');
+  document.getElementById('modal').classList.add('open');
+}
+function closeModal() { document.getElementById('modal').classList.remove('open'); }
+document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeModal(); });
+
+function tableHtml(headers, rows) {
+  if (!rows.length) return '<div class="modal-empty">No records found.</div>';
+  return '<table class="dt"><thead><tr>' +
+    headers.map(function(h){ return '<th>' + h + '</th>'; }).join('') +
+    '</tr></thead><tbody>' +
+    rows.map(function(r){ return '<tr>' + r.map(function(c){ return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('') +
+    '</tbody></table>';
+}
+
+function drillCustomer(name) {
+  const rows = RAW.O.filter(function(r){ return str(r[2]) === name; })
+    .map(function(r){ return [str(r[0]),str(r[1]).slice(0,10),str(r[4]),fmtN(toNum(r[5])),'Rs.'+fmtN(toNum(r[10])),str(r[13]),str(r[14]).slice(0,10)]; });
+  openModal('Order History — ' + name, rows.length + ' orders',
+    tableHtml(['Order #','Date','Product','Qty','Total (INR)','Status','Delivery'], rows), 'ORDERS TRACKER');
+}
+function drillDept(dept) {
+  const rows = (RAW.HR||[]).filter(function(r){ return str(r[3]) === dept; })
+    .map(function(r){ return [str(r[0]),str(r[1]),str(r[2]),toNum(r[35]),toNum(r[36]),toNum(r[37]),toNum(r[38])]; });
+  openModal('Attendance — ' + dept, rows.length + ' employees',
+    tableHtml(['Emp ID','Name','Designation','Present Days','Absent Days','Late','OT Days'], rows), 'HR ATTENDANCE');
+}
+function drillInventory(item) {
+  const rows = (RAW.I||[]).filter(function(r){ return str(r[1]) === item; })
+    .map(function(r){ return [str(r[0]),str(r[2]),fmtN(toNum(r[3])),fmtN(toNum(r[4])),fmtN(toNum(r[5])),fmtN(toNum(r[6])),str(r[9]),'Rs.'+fmtN(toNum(r[12]))]; });
+  openModal('Stock Detail — ' + item, '',
+    tableHtml(['Code','Unit','Opening','Received','Used','Closing','Status','Rate/Unit'], rows), 'INVENTORY');
+}
+function drillJC(jcNum) {
+  const src = RAW.useJCL ? RAW.JCL : RAW.JC;
+  const rows = RAW.useJCL
+    ? src.filter(function(r){ return str(r[0]) === jcNum; })
+         .map(function(r){ return [str(r[0]),str(r[1]),str(r[2]).slice(0,10),str(r[3]),str(r[8]),fmtN(toNum(r[10])),fmtN(toNum(r[21])),fmtN(toNum(r[22])),str(r[30])]; })
+    : src.filter(function(r){ return str(r[0]) === jcNum; })
+         .map(function(r){ return [str(r[0]),str(r[1]),str(r[2]).slice(0,10),str(r[3]),str(r[4]),fmtN(toNum(r[6])),'--','--',str(r[20])]; });
+  openModal('Job Card — ' + jcNum, '',
+    tableHtml(['JC #','Order #','Date','Customer','Product','Qty Ordered','Produced','Rejected','Status'], rows),
+    RAW.useJCL ? 'JOB CARD LOG' : 'JOB CARD');
+}
+function drillMachine(machine) {
+  const rows = (RAW.M||[]).filter(function(r){ return str(r[2]) === machine; }).slice(-15)
+    .map(function(r){ return [str(r[0]).slice(0,10),str(r[3]),str(r[4]),str(r[5]),'Rs.'+fmtN(toNum(r[8])),str(r[10]),str(r[12])]; });
+  openModal('Maintenance History — ' + machine, 'Last ' + rows.length + ' entries',
+    tableHtml(['Date','Type','Work Done','Parts','Cost','Done By','Status'], rows), 'MACHINE MAINT LOG');
+}
+function drillProd(date) {
+  const rows = (RAW.P||[]).filter(function(r){ return str(r[0]).slice(0,8) === date; })
+    .map(function(r){ const pl=toNum(r[4]),ac=toNum(r[5]); return [str(r[1]),str(r[2]),str(r[3]),fmtN(pl),fmtN(ac),fmtN(toNum(r[6])),pl>0?Math.round(ac/pl*1000)/10+'%':'--',str(r[9])]; });
+  openModal('Production — ' + date, rows.length + ' entries',
+    tableHtml(['Shift','Machine','Product','Planned','Actual','Rejected','Efficiency','Operator'], rows), 'PRODUCTION LOG');
+}
+function drillRevMonth(month) {
+  const rows = (RAW.O||[]).filter(function(r){ return parseMonth(r[1]) === month; })
+    .map(function(r){ return [str(r[0]),str(r[2]),str(r[4]),fmtN(toNum(r[5])),'Rs.'+fmtN(toNum(r[7])),'Rs.'+fmtN(toNum(r[10])),str(r[13])]; });
+  openModal('Orders — ' + month, rows.length + ' orders',
+    tableHtml(['Order #','Customer','Product','Qty','Base Amt','Total (INR)','Status'], rows), 'ORDERS TRACKER');
+}
+function drillStatus(status) {
+  const rows = (RAW.O||[]).filter(function(r){ return str(r[13]) === status; }).slice(-30)
+    .map(function(r){ return [str(r[0]),str(r[1]).slice(0,10),str(r[2]),str(r[4]),'Rs.'+fmtN(toNum(r[10])),str(r[14]).slice(0,10)]; });
+  openModal('Orders — ' + status, rows.length + ' orders',
+    tableHtml(['Order #','Date','Customer','Product','Amount','Delivery Date'], rows), 'ORDERS TRACKER');
+}
+function drillRecv() {
+  const rows = (RAW.OR||[]).map(function(r){ return [str(r[0]),str(r[2]),'Rs.'+fmtN(toNum(r[4])),'Rs.'+fmtN(toNum(r[5])),'Rs.'+fmtN(toNum(r[6])),toNum(r[7])+' days',str(r[8])]; });
+  openModal('Outstanding Receivables', rows.length + ' invoices',
+    tableHtml(['Invoice #','Customer','Invoice Amt','Received','Balance','Days','Aging'], rows), 'OUTSTANDING RECV');
+}
+function drillComplaints() {
+  const rows = (RAW.CC||[]).map(function(r){ return [str(r[0]),str(r[1]).slice(0,10),str(r[2]),str(r[4]),str(r[6]),str(r[10])]; });
+  openModal('Customer Complaints', rows.length + ' records',
+    tableHtml(['Complaint #','Date','Customer','Issue','Severity','Status'], rows), 'CUSTOMER COMPLAINTS');
+}
+
+/* ─── CHARTS ──────────────────────────────────────────────────────── */
+const CD = {
+  responsive: true, maintainAspectRatio: false,
+  plugins: { legend: { labels: { color: '#64748b', font: { size: 10 }, boxWidth: 10 } } }
+};
+function ax(tickCb) {
+  return {
+    x: { ticks: { color: '#94a3b8', font: { size: 9 } }, grid: { color: 'rgba(0,0,0,0.04)' } },
+    y: { ticks: { color: '#94a3b8', callback: tickCb, font: { size: 9 } }, grid: { color: 'rgba(0,0,0,0.04)' } }
+  };
+}
+function mkC(id, cfg) {
+  if (charts[id]) charts[id].destroy();
+  charts[id] = new Chart(document.getElementById(id), cfg);
+}
+
+/* ─── RENDER FUNCTIONS ────────────────────────────────────────────── */
+function renderSummary(d) {
+  const k = d.kpis;
+  const cards = [
+    { label: 'Total Revenue',    value: fmt(k.totalRevenue),        sub: k.totalOrders + ' total orders',                     color: '#1b3558', trend: k.totalRevenue > 0 ? 'Active revenue' : 'No data', tc: 't-up' },
+    { label: 'Net Profit',       value: fmt(Math.abs(k.netProfit)), sub: k.netProfit >= 0 ? 'Profitable period' : 'Operating at a loss', color: k.netProfit >= 0 ? '#166534' : '#991b1b', trend: k.netProfit >= 0 ? 'Profit' : 'Loss', tc: k.netProfit >= 0 ? 't-up' : 't-dn' },
+    { label: 'Total Receivable', value: fmt(k.totalReceivable),     sub: fmt(k.overdueRecv) + ' overdue 60+ days',             color: '#5b21b6', trend: k.overdueRecv > 500000 ? 'Follow-up required' : 'Within normal range', tc: k.overdueRecv > 500000 ? 't-dn' : 't-neu' },
+    { label: 'Open Job Cards',   value: k.openJC,                   sub: k.jcInProd + ' in production  |  ' + k.jcQCPend + ' at QC', color: '#92400e', trend: k.jcTotalValue > 0 ? 'WIP value: ' + fmt(k.jcTotalValue) : 'Monitor daily', tc: 't-wn' },
+  ];
+  document.getElementById('summaryStrip').innerHTML = cards.map(function(c) {
+    return '<div class="sum-card" style="border-top-color:' + c.color + '">' +
+      '<div class="sum-label">' + c.label + '</div>' +
+      '<div class="sum-value">' + c.value + '</div>' +
+      '<div class="sum-sub">' + c.sub + '</div>' +
+      '<div class="sum-trend ' + c.tc + '">' + c.trend + '</div>' +
+      '</div>';
+  }).join('');
+}
+
+function renderKPIs(d) {
+  const k = d.kpis;
+  const cards = [
+    { l:'Dispatched Orders',  v:k.dispatched,              s:Math.round(k.dispatched/Math.max(k.totalOrders,1)*100)+'% fill rate', c:'#166534', trend:k.pendingOrders+' pending', tc:'t-wn', tab:'ORDERS TRACKER' },
+    { l:'Pending Orders',     v:k.pendingOrders,           s:k.inProdOrders+' in production',  c:k.pendingOrders>15?'#991b1b':'#92400e', trend:k.pendingOrders>15?'High — review schedule':'Normal volume', tc:k.pendingOrders>15?'t-dn':'t-neu', tab:'ORDERS TRACKER' },
+    { l:'Sales Achievement',  v:(k.salesAchievePct||0)+'%',s:'Target vs. actual (last month)', c:k.salesAchievePct>=100?'#166534':'#92400e', trend:k.salesAchievePct>=100?'Target met':'Below target', tc:k.salesAchievePct>=100?'t-up':'t-wn', tab:'SALES DASHBOARD' },
+    { l:'Avg. Efficiency',    v:k.avgEff+'%',              s:'Planned vs. actual output',       c:k.avgEff>=90?'#166534':'#92400e', trend:k.avgEff>=90?'Above 90% target':k.avgEff>0?'Below target':'No data', tc:k.avgEff>=90?'t-up':'t-dn', tab:'PRODUCTION LOG' },
+    { l:'Rejection Rate',     v:k.rejRate+'%',             s:'Of total units produced',         c:k.rejRate<=3?'#166534':'#991b1b', trend:k.rejRate<=3?'Within 3% limit':k.rejRate>0?'Exceeds threshold':'No data', tc:k.rejRate<=3?'t-up':'t-dn', tab:'PRODUCTION LOG' },
+    { l:'QC Pass Rate',       v:k.avgQC+'%',               s:'Average across batches',          c:k.avgQC>=95?'#166534':'#92400e', trend:k.avgQC>=95?'Excellent quality':'Needs attention', tc:k.avgQC>=95?'t-up':'t-wn', tab:'QUALITY CONTROL' },
+    { l:'Staff Present',      v:k.present,                 s:k.absent+' absent this month',     c:'#0e7490', trend:k.absent>20?'High absenteeism':'Attendance normal', tc:k.absent>20?'t-wn':'t-up', tab:'HR ATTENDANCE' },
+    { l:'Low Stock Alerts',   v:k.lowStock,                s:'Raw material at reorder level',   c:k.lowStock>0?'#991b1b':'#166534', trend:k.lowStock>0?'Procurement required':'All items stocked', tc:k.lowStock>0?'t-dn':'t-up', tab:'INVENTORY' },
+    { l:'Receivables',        v:fmt(k.totalReceivable),    s:fmt(k.overdueRecv)+' overdue 60d+',c:k.overdueRecv>500000?'#991b1b':'#5b21b6', trend:k.overdueRecv>500000?'Follow-up required':'Within limits', tc:k.overdueRecv>500000?'t-dn':'t-neu', tab:'OUTSTANDING RECV' },
+    { l:'Open Complaints',    v:k.openComplaints,          s:k.highSevComplaints+' high severity', c:k.openComplaints>0?'#991b1b':'#166534', trend:k.openComplaints>0?'Action required':'No open complaints', tc:k.openComplaints>0?'t-dn':'t-up', tab:'CUSTOMER COMPLAINTS' },
+    { l:'Scrap Income',       v:fmt(k.scrapValue),         s:'Total received from scrap sale',  c:'#92400e', trend:'Scrap register total', tc:'t-neu', tab:'SCRAP REGISTER' },
+    { l:'R&M Cost',           v:fmt(k.rmCost),             s:'Repair & maintenance total',      c:'#5b21b6', trend:'All maintenance entries', tc:'t-neu', tab:'MACHINE MAINT LOG' },
+  ];
+  document.getElementById('kpiGrid').innerHTML = cards.map(function(c) {
+    return '<a class="kpi-card" href="' + sheetUrl(c.tab) + '" target="_blank" style="border-left-color:' + c.c + '">' +
+      '<div class="kpi-label">' + c.l + '</div>' +
+      '<div class="kpi-value">' + c.v + '</div>' +
+      '<div class="kpi-sub">' + c.s + '</div>' +
+      '<div class="kpi-trend ' + c.tc + '">' + c.trend + '</div>' +
+      '</a>';
+  }).join('');
+}
+
+function renderCharts(d) {
+  mkC('cRevenue', {
+    type: 'bar',
+    data: {
+      labels: d.revenue.months,
+      datasets: [
+        { label: 'Actual (INR)', data: d.revenue.actual, backgroundColor: 'rgba(37,99,235,0.75)', borderRadius: 4 },
+        { label: 'Target', data: d.revenue.target, type: 'line', borderColor: '#d97706', borderWidth: 2, borderDash: [5,5], pointBackgroundColor: '#d97706', fill: false, tension: 0.3 }
+      ]
+    },
+    options: Object.assign({}, CD, {
+      onClick: function(e, el) { if (el.length) drillRevMonth(d.revenue.months[el[0].index]); },
+      scales: ax(function(v){ return 'Rs.' + (v/100000).toFixed(0) + 'L'; })
+    })
+  });
+
+  mkC('cProd', {
+    type: 'line',
+    data: {
+      labels: d.production.dates,
+      datasets: [{ label: 'Units', data: d.production.units, borderColor: '#166534', backgroundColor: 'rgba(22,101,52,0.06)', fill: true, tension: 0.4, pointRadius: 4, pointBackgroundColor: '#166634', pointHoverRadius: 6 }]
+    },
+    options: Object.assign({}, CD, {
+      onClick: function(e, el) { if (el.length) drillProd(d.production.dates[el[0].index]); },
+      scales: ax()
+    })
+  });
+
+  mkC('cOrders', {
+    type: 'doughnut',
+    data: {
+      labels: d.orderStatus.labels,
+      datasets: [{ data: d.orderStatus.values, backgroundColor: ['#166534','#d97706','#2563eb','#5b21b6','#991b1b'], borderColor: '#ffffff', borderWidth: 2, hoverOffset: 6 }]
+    },
+    options: Object.assign({}, CD, {
+      onClick: function(e, el) { if (el.length) drillStatus(d.orderStatus.labels[el[0].index]); },
+      cutout: '62%'
+    })
+  });
+
+  mkC('cEff', {
+    type: 'line',
+    data: {
+      labels: d.efficiency.dates,
+      datasets: [
+        { label: 'Efficiency %', data: d.efficiency.pct, borderColor: '#b45309', backgroundColor: 'rgba(180,83,9,0.06)', fill: true, tension: 0.4, pointRadius: 4, pointHoverRadius: 6 },
+        { label: 'Target (90%)', data: Array(d.efficiency.dates.length).fill(90), borderColor: 'rgba(153,27,27,0.5)', borderDash: [4,4], pointRadius: 0, fill: false }
+      ]
+    },
+    options: Object.assign({}, CD, {
+      onClick: function(e, el) { if (el.length) drillProd(d.efficiency.dates[el[0].index]); },
+      scales: Object.assign({}, ax(function(v){ return v + '%'; }), { y: Object.assign({}, ax().y, { min: 70, max: 105 }) })
+    })
+  });
+
+  mkC('cPL', {
+    type: 'bar',
+    data: {
+      labels: d.pl.months,
+      datasets: [
+        { label: 'Revenue', data: d.pl.income,  backgroundColor: 'rgba(22,101,52,0.75)', borderRadius: 4 },
+        { label: 'Expenses', data: d.pl.expense, backgroundColor: 'rgba(153,27,27,0.65)', borderRadius: 4 }
+      ]
+    },
+    options: Object.assign({}, CD, {
+      scales: ax(function(v){ return 'Rs.' + (v/100000).toFixed(0) + 'L'; })
+    })
+  });
+
+  const qc = d.kpis.avgQC;
+  document.getElementById('gFill').style.strokeDashoffset = 314 - (qc / 100) * 314;
+  document.getElementById('gFill').style.stroke = qc >= 95 ? '#166634' : qc >= 80 ? '#b45309' : '#991b1b';
+  document.getElementById('gVal').textContent = qc + '%';
+}
+
+function renderJCTracker(d) {
+  const rows  = d.activeJCRows;
+  const tbody = document.querySelector('#tJCT tbody');
+  const empty = document.getElementById('jcEmpty');
+  const pill  = document.getElementById('jcCountPill');
+  document.getElementById('lnkJCT').href = sheetUrl(RAW.useJCL ? 'JOB CARD LOG' : 'JOB CARD');
+  pill.textContent = rows.length + ' active';
+  if (!rows.length) { tbody.innerHTML = ''; empty.style.display = ''; return; }
+  empty.style.display = 'none';
+  tbody.innerHTML = rows.map(function(r) {
+    const jcEsc = r.jc.replace(/'/g,"\'");
+    return '<tr onclick="drillJC('' + jcEsc + '')" style="cursor:pointer">' +
+      '<td><strong>' + r.jc + '</strong></td>' +
+      '<td>' + r.customer + '</td>' +
+      '<td>' + r.product + '</td>' +
+      '<td>' + (r.qty ? fmtN(r.qty) : '--') + '</td>' +
+      '<td>' + (r.machine || '--') + '</td>' +
+      '<td>' + (r.operator || '--') + '</td>' +
+      '<td>' + (r.delivery || '--') + '</td>' +
+      '<td>' + (r.value ? 'Rs.' + fmtN(r.value) : '--') + '</td>' +
+      '<td><span class="badge ' + badgeClass(r.status) + '">' + r.status + '</span></td>' +
+      '<td>' + (r.link ? '<a href="' + r.link + '" target="_blank" style="font-size:10px;color:#1d4ed8;border:1px solid #bfdbfe;padding:2px 8px;border-radius:3px;white-space:nowrap">Open Form</a>' : '--') + '</td>' +
+      '</tr>';
+  }).join('');
+}
+
+function renderTables(d) {
+  const q = function(id) { return document.querySelector('#' + id + ' tbody'); };
+  const em = '<tr><td colspan="10" style="color:var(--text-muted);text-align:center;padding:16px">No data</td></tr>';
+
+  q('tCust').innerHTML = d.customers.map(function(c) {
+    const n = c.name.replace(/'/g,"\'");
+    return '<tr onclick="drillCustomer('' + n + '')">' +
+      '<td><strong>' + c.name + '</strong></td><td>' + c.orders + '</td><td>' + fmtN(c.revenue) + '</td></tr>';
+  }).join('') || em;
+
+  q('tInv').innerHTML = (d.rawMaterial||[]).map(function(i) {
+    const it = i.item.replace(/'/g,"\'");
+    return '<tr onclick="drillInventory('' + it + '')">' +
+      '<td>' + i.item + '</td><td>' + fmtN(i.stock) + ' ' + (i.unit||'') + '</td>' +
+      '<td><span class="badge ' + (i.status==='Low'?'b-red':'b-green') + '">' + i.status + '</span></td></tr>';
+  }).join('') || em;
+
+  q('tFG').innerHTML = (d.finishedGoods||[]).map(function(i) {
+    const sc = (i.status||'').toUpperCase();
+    return '<tr><td>' + i.product + '</td><td>' + fmtN(i.stock) + ' ' + (i.unit||'') + '</td>' +
+      '<td><span class="badge ' + (sc==='LOW'?'b-red':sc==='OK'||sc==='NORMAL'?'b-green':'b-amber') + '">' + (i.status||'--') + '</span></td></tr>';
+  }).join('') || em;
+
+  q('tOrds').innerHTML = d.recentOrders.map(function(o) {
+    const n = o.customer.replace(/'/g,"\'");
+    return '<tr onclick="drillCustomer('' + n + '')">' +
+      '<td>' + o.num + '</td><td>' + o.customer + '</td>' +
+      '<td>' + fmtN(o.amount) + '</td>' +
+      '<td><span class="badge ' + badgeClass(o.status) + '">' + o.status + '</span></td></tr>';
+  }).join('') || em;
+
+  q('tMaint').innerHTML = d.maintenance.map(function(m) {
+    const mc = m.machine.replace(/'/g,"\'");
+    return '<tr onclick="drillMachine('' + mc + '')">' +
+      '<td>' + m.machine + '</td>' +
+      '<td><span class="badge ' + badgeClass(m.type) + '">' + m.type + '</span></td>' +
+      '<td>' + fmtN(m.cost) + '</td></tr>';
+  }).join('') || '<tr><td colspan="3" style="color:var(--text-muted);text-align:center;padding:16px">No pending maintenance</td></tr>';
+
+  q('tHR').innerHTML = d.hr.map(function(h) {
+    const dp = h.dept.replace(/'/g,"\'");
+    return '<tr onclick="drillDept('' + dp + '')">' +
+      '<td>' + h.dept + '</td>' +
+      '<td style="color:var(--green);font-weight:600">' + h.present + '</td>' +
+      '<td style="color:' + (h.absent > 0 ? 'var(--red)' : 'var(--text-muted)') + ';font-weight:600">' + h.absent + '</td></tr>';
+  }).join('') || em;
+
+  q('tRecv').innerHTML = (d.receivablesTable||[]).map(function(r) {
+    const ageCls = r.days > 90 ? 'b-red' : r.days > 60 ? 'b-amber' : 'b-neutral';
+    return '<tr onclick="drillRecv()">' +
+      '<td>' + r.customer + '</td>' +
+      '<td style="font-weight:600">Rs.' + fmtN(r.balance) + '</td>' +
+      '<td>' + r.days + 'd</td>' +
+      '<td><span class="badge ' + ageCls + '">' + (r.aging||r.days+'d') + '</span></td></tr>';
+  }).join('') || '<tr><td colspan="4" style="color:var(--text-muted);text-align:center;padding:16px">No outstanding receivables</td></tr>';
+
+  q('tCC').innerHTML = (d.openComplaintsTable||[]).map(function(c) {
+    const sevCls = c.severity==='High'?'b-red':c.severity==='Medium'?'b-amber':'b-neutral';
+    return '<tr onclick="drillComplaints()">' +
+      '<td>' + c.customer + '</td>' +
+      '<td style="max-width:140px;overflow:hidden;text-overflow:ellipsis">' + c.issue + '</td>' +
+      '<td><span class="badge ' + sevCls + '">' + c.severity + '</span></td></tr>';
+  }).join('') || '<tr><td colspan="3" style="color:var(--text-muted);text-align:center;padding:16px">No open complaints</td></tr>';
+
+  document.getElementById('lnkCust').href  = sheetUrl('ORDERS TRACKER');
+  document.getElementById('lnkInv').href   = sheetUrl('INVENTORY');
+  document.getElementById('lnkFG').href    = sheetUrl('FINISHED GOODS INV');
+  document.getElementById('lnkOrds').href  = sheetUrl('ORDERS TRACKER');
+  document.getElementById('lnkMaint').href = sheetUrl('MACHINE MAINT LOG');
+  document.getElementById('lnkHR').href    = sheetUrl('HR ATTENDANCE');
+  document.getElementById('lnkRecv').href  = sheetUrl('OUTSTANDING RECV');
+  document.getElementById('lnkCC').href    = sheetUrl('CUSTOMER COMPLAINTS');
+}
+
+function renderAlerts(d) {
+  const k = d.kpis;
+  const alerts = [];
+  if (k.highSevComplaints > 0)
+    alerts.push({ cls:'alert-critical', msg: k.highSevComplaints + ' high-severity customer complaint' + (k.highSevComplaints>1?'s':'')+' open — immediate resolution required.', tab:'CUSTOMER COMPLAINTS' });
+  if (k.lowStock > 0)
+    alerts.push({ cls:'alert-critical', msg: k.lowStock + ' raw material item' + (k.lowStock>1?'s':'')+' below reorder level — procurement required.', tab:'INVENTORY' });
+  if (k.rejRate > 3)
+    alerts.push({ cls:'alert-critical', msg: 'Rejection rate at ' + k.rejRate + '% — exceeds the 3% threshold. Production review required.', tab:'PRODUCTION LOG' });
+  if (k.overdueRecv > 500000)
+    alerts.push({ cls:'alert-warning', msg: fmt(k.overdueRecv) + ' in receivables overdue 60+ days — follow-up with customers required.', tab:'OUTSTANDING RECV' });
+  if (k.pendingOrders > 15)
+    alerts.push({ cls:'alert-warning', msg: k.pendingOrders + ' orders currently pending — review dispatch schedule.', tab:'ORDERS TRACKER' });
+  if (k.avgEff < 90 && k.avgEff > 0)
+    alerts.push({ cls:'alert-warning', msg: 'Production efficiency at ' + k.avgEff + '% — below the 90% target.', tab:'PRODUCTION LOG' });
+  if (k.fgLowStock > 0)
+    alerts.push({ cls:'alert-warning', msg: k.fgLowStock + ' finished goods item' + (k.fgLowStock>1?'s':'')+' below minimum stock level.', tab:'FINISHED GOODS INV' });
+  document.getElementById('alerts').innerHTML = alerts.map(function(a) {
+    return '<div class="alert-item ' + a.cls + '" onclick="window.open('' + sheetUrl(a.tab) + '','_blank')">' +
+      '<span>' + a.msg + '</span>' +
+      '<span class="alert-right">View Sheet</span>' +
+      '</div>';
+  }).join('');
+}
+
+/* ─── STATUS ──────────────────────────────────────────────────────── */
+function setStatus(state, text) {
+  const chip = document.getElementById('statusChip');
+  const dot  = document.getElementById('sDot');
+  const map  = { live:['s-live',''], loading:['s-load','blink'], demo:['s-demo',''] };
+  dot.className  = 's-dot ' + (map[state] || map.demo).join(' ');
+  document.getElementById('sLabel').textContent = text;
+}
+function showSbar(msg, cls) {
+  const b = document.getElementById('sbar');
+  b.className = 'sbar visible ' + cls;
+  b.textContent = msg;
+}
+
+function renderAll(d) {
+  renderSummary(d);
+  renderKPIs(d);
+  renderCharts(d);
+  renderJCTracker(d);
+  renderTables(d);
+  renderAlerts(d);
+  document.getElementById('tsText').textContent = 'Updated: ' + new Date().toLocaleTimeString('en-IN');
+}
+
+/* ─── LOAD DATA ───────────────────────────────────────────────────── */
+async function loadData() {
+  setStatus('loading', 'Loading...');
+  document.getElementById('sbar').className = 'sbar';
+  const TABS = [
+    'ORDERS TRACKER', 'INVENTORY', 'FINISHED GOODS INV', 'SALES DASHBOARD',
+    'MONTHLY P&L', 'HR ATTENDANCE', 'PRODUCTION LOG', 'QUALITY CONTROL',
+    'MACHINE MAINT LOG', 'JOB CARD LOG', 'JOB CARD', 'OUTSTANDING RECV',
+    'SCRAP REGISTER', 'CUSTOMER COMPLAINTS', 'ENERGY LOG'
+  ];
+  try {
+    const results = await Promise.all(TABS.map(function(t) { return gvizFetch(t); }));
+    const raw = { status: 'ok', data: {}, meta: {} };
+    TABS.forEach(function(t, i) { raw.data[t] = results[i]; });
+    const data = processData(raw);
+    setStatus('live', 'Live');
+    renderAll(data);
+    setTimeout(loadData, 300000);
+  } catch(e) {
+    setStatus('demo', 'Offline');
+    showSbar('Error loading data: ' + e.message, 'error');
+    renderAll(demoData());
+  }
+}
+
+/* ─── DEMO DATA ───────────────────────────────────────────────────── */
+function demoData() {
+  RAW = { O:[], P:[], QC:[], I:[], FG:[], HR:[], JC:[], JCL:[], M:[], PL:[], OR:[], SC:[], CC:[], EN:[], SD:[], useJCL: true };
+  return {
+    kpis: {
+      totalRevenue: 3285000, totalOrders: 87, dispatched: 62,
+      pendingOrders: 18, inProdOrders: 7, totalProduced: 284500, totalPlanned: 300000,
+      totalRejected: 5500, netGood: 279000, avgEff: 94.8, rejRate: 1.9,
+      avgQC: 96.8, present: 412, absent: 63, lowStock: 3, rawMatValue: 845000,
+      fgLowStock: 1, fgValue: 1240000, openJC: 14, jcInProd: 7, jcQCPend: 2,
+      jcTotalValue: 1420000, rmCost: 42500, netProfit: 687000, income: 3285000, expense: 2598000,
+      totalReceivable: 1850000, overdueRecv: 620000, scrapValue: 38500,
+      openComplaints: 2, highSevComplaints: 1, energyCost: 58000, salesAchievePct: 94
+    },
+    revenue: {
+      months: ['2026-01','2026-02','2026-03','2026-04','2026-05','2026-06'],
+      actual: [485000,512000,498000,578000,612000,600000],
+      target: [535000,535000,535000,535000,535000,535000]
+    },
+    production: {
+      dates: ['25-May','26-May','27-May','28-May','29-May','30-May','31-May','01-Jun','02-Jun','03-Jun'],
+      units: [4850,7920,5100,6200,4300,7800,6500,5900,6800,7100]
+    },
+    orderStatus: {
+      labels: ['Dispatched','Pending','In Production','On Hold','Cancelled'],
+      values: [62,18,7,3,2]
+    },
+    efficiency: {
+      dates: ['25-May','26-May','27-May','28-May','29-May','30-May','31-May','01-Jun','02-Jun','03-Jun'],
+      pct: [92,96,88,95,97,91,94,98,93,96]
+    },
+    pl: {
+      months: ['Jan-26','Feb-26','Mar-26','Apr-26','May-26','Jun-26'],
+      income:  [485000,512000,498000,578000,612000,600000],
+      expense: [385000,401000,388000,452000,468000,455000]
+    },
+    customers: [
+      {name:'Gupta & Sons',orders:14,revenue:412000},
+      {name:'ABC Traders',orders:11,revenue:368000},
+      {name:'Sharma Packaging',orders:9,revenue:295000},
+      {name:'Delhi Exports',orders:8,revenue:280000},
+      {name:'Rajasthan Mills',orders:6,revenue:195000}
+    ],
+    rawMaterial: [
+      {item:'Hardwood Timber 4x4',code:'TM-001',stock:45,unit:'cu.ft',status:'Low',value:67500},
+      {item:'Nails 3.5 inch',code:'NT-012',stock:8,unit:'kg',status:'Low',value:2400},
+      {item:'Heat Treatment Tags',code:'HT-003',stock:220,unit:'pcs',status:'OK',value:4400},
+      {item:'Strapping Band 16mm',code:'SB-007',stock:850,unit:'roll',status:'OK',value:42500},
+      {item:'Corner Protectors',code:'CP-004',stock:1200,unit:'pcs',status:'OK',value:12000}
+    ],
+    finishedGoods: [
+      {product:'Export Pallet 1200x1000',code:'FG-001',stock:180,unit:'pcs',status:'OK',value:225000},
+      {product:'Euro Pallet 1200x800',code:'FG-002',stock:95,unit:'pcs',status:'OK',value:118750},
+      {product:'Block Pallet 1100x1100',code:'FG-003',stock:12,unit:'pcs',status:'LOW',value:15000},
+      {product:'Display Pallet 600x400',code:'FG-004',stock:320,unit:'pcs',status:'OK',value:96000}
+    ],
+    activeJCRows: [
+      {jc:'JC-2026-012',customer:'Gupta & Sons',product:'Export Pallet 1200x1000',qty:500,machine:'Cutting M1',operator:'Ramesh Kumar',delivery:'10/06/2026',value:125000,status:'In Production',link:''},
+      {jc:'JC-2026-013',customer:'ABC Traders',product:'Euro Pallet 1200x800',qty:300,machine:'Assembly M2',operator:'Suresh Yadav',delivery:'12/06/2026',value:75000,status:'QC Pending',link:''},
+      {jc:'JC-2026-014',customer:'Delhi Exports',product:'Block Pallet 1100x1100',qty:200,machine:'Cutting M1',operator:'Mohan Lal',delivery:'15/06/2026',value:64000,status:'Open',link:''},
+      {jc:'JC-2026-015',customer:'Rajasthan Mills',product:'Display Pallet 600x400',qty:1000,machine:'Assembly M1',operator:'Deepak Singh',delivery:'18/06/2026',value:80000,status:'Open',link:''}
+    ],
+    maintenance: [
+      {machine:'Cutting Machine M1',type:'Breakdown',cost:8500,status:'Pending'},
+      {machine:'Assembly Line M2',type:'Preventive',cost:3200,status:'Scheduled'}
+    ],
+    hr: [
+      {dept:'Production',present:220,absent:35},
+      {dept:'Assembly',present:140,absent:18},
+      {dept:'QC',present:52,absent:7},
+      {dept:'Store',present:0,absent:3},
+      {dept:'Sales',present:0,absent:0}
+    ],
+    recentOrders: [
+      {num:'ORD-087',customer:'Gupta & Sons',amount:48500,status:'Dispatched'},
+      {num:'ORD-086',customer:'ABC Traders',amount:35200,status:'In Production'},
+      {num:'ORD-085',customer:'Delhi Exports',amount:62000,status:'Pending'},
+      {num:'ORD-084',customer:'Sharma Packaging',amount:28000,status:'Dispatched'}
+    ],
+    receivablesTable: [
+      {inv:'INV-041',customer:'Rajasthan Mills',balance:285000,days:92,aging:'90+ Days'},
+      {inv:'INV-038',customer:'Delhi Exports',balance:335000,days:74,aging:'61-90 Days'},
+      {inv:'INV-044',customer:'ABC Traders',balance:180000,days:38,aging:'31-60 Days'},
+      {inv:'INV-046',customer:'Gupta & Sons',balance:95000,days:12,aging:'0-30 Days'}
+    ],
+    openComplaintsTable: [
+      {num:'CMP-007',customer:'Rajasthan Mills',issue:'Pallet size mismatch, 10mm undersize',severity:'High'},
+      {num:'CMP-008',customer:'Delhi Exports',issue:'Nailing defect on corner boards',severity:'Medium'}
+    ]
+  };
+}
+
+window.onload = loadData;
+</script>
+</body>
+</html>
